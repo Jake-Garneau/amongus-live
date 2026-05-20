@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -19,16 +19,24 @@ type Props = {
 };
 
 export default function LobbyScreen({ players, gameState, myPlayer, onLeave }: Props) {
-  const [imposterCount, setImposterCount] = useState(gameState.imposter_count);
   const [starting, setStarting] = useState(false);
 
   const connectedCount = players.length;
   const maxImposters = Math.max(1, Math.floor(connectedCount / 3));
+  const imposterCount = gameState.imposter_count;
+
+  useEffect(() => {
+    if (gameState.imposter_count > maxImposters) {
+      void supabase
+        .from('game_state')
+        .update({ imposter_count: maxImposters, updated_at: new Date().toISOString() })
+        .eq('id', 1);
+    }
+  }, [gameState.imposter_count, maxImposters]);
 
   async function updateImposterCount(count: number) {
     const clamped = Math.max(1, Math.min(count, maxImposters));
 
-    setImposterCount(clamped);
     await supabase
       .from('game_state')
       .update({ imposter_count: clamped, updated_at: new Date().toISOString() })
@@ -51,7 +59,8 @@ export default function LobbyScreen({ players, gameState, myPlayer, onLeave }: P
         .eq('connected', true);
 
       const shuffled = [...players].sort(() => Math.random() - 0.5);
-      const imposters = shuffled.slice(0, imposterCount);
+      const count = gameState.imposter_count;
+      const imposters = shuffled.slice(0, count);
 
       for (const imp of imposters) {
         await supabase
